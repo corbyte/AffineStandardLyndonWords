@@ -1,7 +1,9 @@
 import numpy as np
+import numpy.typing as npt
 from functools import cmp_to_key
 import networkx
 import matplotlib.pyplot as plt
+from collections.abc import Generator
 
 class letter:
     """Class for letters of words"""
@@ -320,7 +322,9 @@ class rootSystem:
         self.__M_prime_k_dict:dict[bytes,int] = dict()
         self.__s_dict:dict[bytes,int] = dict()
         self.__monotonicity_dict = dict()
-        self.__u_i_dict:dict[bytes,dict[int,np.ndarray]] = dict()
+        self.__u_i_dict:dict[bytes,dict[int,npt.NDArray[np.int64]]] = dict()
+        self.__l_i_dict:dict[bytes,dict[int,npt.NDArray[np.int64]]] = dict()
+        self.__y_i:npt.NDArray[np.int64] = np.zeros((self.n,self.n+1),dtype=np.int64)
         self.__baseRoot_set = set()
         self.__baseRoot_set.update([i.tobytes() for i in self.baseRoots])
         self.numberOfBaseRoots = len(self.baseRoots)
@@ -335,7 +339,7 @@ class rootSystem:
         self.__irr_chains:np.ndarray = np.empty(0,dtype=int)
         self.__matrix_old_to_new_basis:np.ndarray = np.zeros((self.n,self.n),dtype=int)
     @staticmethod
-    def get_base_roots(type,n) -> np.ndarray:
+    def get_base_roots(type,n) -> npt.NDArray[np.int64]:
         """Returns roots of height <= delta for a certain type and n"""
         if(type == 'A'):
             return rootSystem.A_roots(n)
@@ -526,17 +530,22 @@ class rootSystem:
             ]
         elif(n==7):
             roots = [
-                [1,0,0,0,0,0,0],[0,1,0,0,0,0,0],[0,0,1,0,0,0,0],[0,0,0,1,0,0,0],[0,0,0,0,1,0,0],[0,0,0,0,0,1,0],
-                [0,0,0,0,0,0,1],[1,1,0,0,0,0,0],[0,1,1,0,0,0,0],[0,0,1,1,0,0,0],[0,0,0,1,1,0,0],[0,0,0,1,0,0,1],
-                [0,0,0,0,1,1,0],[1,1,1,0,0,0,0],[0,1,1,1,0,0,0],[0,0,1,1,1,0,0],[0,0,0,1,1,1,0],[0,0,1,1,0,0,1],
-                [0,0,0,1,1,0,1],[0,0,1,1,1,0,1],[1,1,1,1,0,0,0],[0,1,1,1,1,0,0],[0,1,1,1,0,0,1],[0,0,1,1,1,1,0],
-                [0,0,0,1,1,1,1],[0,1,1,1,1,0,1],[1,1,1,1,1,0,0],[1,1,1,1,0,0,1],[0,0,1,2,1,0,1],[0,1,1,1,1,1,0],
-                [0,0,1,1,1,1,1],[0,1,1,1,1,1,1],[1,1,1,1,1,1,0],[1,1,1,1,1,0,1],[0,1,1,2,1,0,1],[0,0,1,2,1,1,1],
-                [1,1,1,1,1,1,1],[0,1,1,2,1,1,1],[0,1,2,2,1,0,1],[1,1,1,2,1,0,1],[0,0,1,2,2,1,1],[1,1,2,2,1,0,1],
-                [1,1,1,2,1,1,1],[0,1,1,2,2,1,1],[0,1,2,2,1,1,1],[1,2,2,2,1,0,1],[0,1,2,2,2,1,1],[1,1,2,2,1,1,1],
-                [1,1,1,2,2,1,1],[1,1,2,2,2,1,1],[1,2,2,2,1,1,1],[0,1,2,3,2,1,1],[1,1,2,3,2,1,1],[1,2,2,2,2,1,1],
-                [0,1,2,3,2,1,2],[1,2,2,3,2,1,1],[1,1,2,3,2,1,2],[1,2,3,3,2,1,1],[1,2,2,3,2,1,2],[1,2,3,3,2,1,2],
-                [1,2,3,4,2,1,2],[1,2,3,4,3,1,2],[1,2,3,4,3,2,2]
+                [0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 1, 0, 0, 0], [0, 0, 1, 0, 0, 0, 0],
+                [0, 1, 0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 1, 1, 0],
+                [0, 0, 0, 1, 1, 0, 0], [0, 0, 1, 1, 0, 0, 0], [0, 1, 1, 0, 0, 0, 0], [0, 0, 1, 0, 0, 0, 1],
+                [1, 1, 0, 0, 0, 0, 0], [0, 0, 0, 1, 1, 1, 0], [0, 0, 1, 1, 1, 0, 0], [0, 1, 1, 1, 0, 0, 0],
+                [1, 1, 1, 0, 0, 0, 0], [0, 0, 1, 1, 0, 0, 1], [0, 1, 1, 0, 0, 0, 1], [0, 1, 1, 1, 0, 0, 1],
+                [0, 0, 1, 1, 1, 1, 0], [0, 1, 1, 1, 1, 0, 0], [0, 0, 1, 1, 1, 0, 1], [1, 1, 1, 1, 0, 0, 0],
+                [1, 1, 1, 0, 0, 0, 1], [0, 1, 1, 1, 1, 0, 1], [0, 1, 1, 1, 1, 1, 0], [0, 0, 1, 1, 1, 1, 1],
+                [0, 1, 2, 1, 0, 0, 1], [1, 1, 1, 1, 1, 0, 0], [1, 1, 1, 1, 0, 0, 1], [1, 1, 1, 1, 1, 0, 1],
+                [1, 1, 1, 1, 1, 1, 0], [0, 1, 1, 1, 1, 1, 1], [0, 1, 2, 1, 1, 0, 1], [1, 1, 2, 1, 0, 0, 1],
+                [1, 1, 1, 1, 1, 1, 1], [1, 1, 2, 1, 1, 0, 1], [0, 1, 2, 2, 1, 0, 1], [0, 1, 2, 1, 1, 1, 1],
+                [1, 2, 2, 1, 0, 0, 1], [0, 1, 2, 2, 1, 1, 1], [1, 1, 2, 1, 1, 1, 1], [1, 2, 2, 1, 1, 0, 1],
+                [1, 1, 2, 2, 1, 0, 1], [0, 1, 2, 2, 2, 1, 1], [1, 2, 2, 2, 1, 0, 1], [1, 1, 2, 2, 1, 1, 1],
+                [1, 2, 2, 1, 1, 1, 1], [1, 2, 2, 2, 1, 1, 1], [1, 1, 2, 2, 2, 1, 1], [1, 2, 3, 2, 1, 0, 1],
+                [1, 2, 3, 2, 1, 1, 1], [1, 2, 2, 2, 2, 1, 1], [1, 2, 3, 2, 1, 0, 2], [1, 2, 3, 2, 2, 1, 1],
+                [1, 2, 3, 2, 1, 1, 2], [1, 2, 3, 3, 2, 1, 1], [1, 2, 3, 2, 2, 1, 2], [1, 2, 3, 3, 2, 1, 2],
+                [1, 2, 4, 3, 2, 1, 2], [1, 3, 4, 3, 2, 1, 2], [2, 3, 4, 3, 2, 1, 2]
             ]
         elif(n==8):
             roots = [
@@ -822,11 +831,11 @@ class rootSystem:
             baseWord = self.SL(roots[root_index])[0]
             if sum(croot) == -1:
                 for index in range(self.n):
-                    if(baseWord > imwords[index] and self.M_prime_k(croot) <= index):
+                    if(baseWord > imwords[index] and self.M_prime_k(roots[root_index]) <= index):
                         self.__u_i_dict[croot.tobytes()][index] = roots[root_index]
                 continue
             for index in range(self.n):
-                if(baseWord < imwords[index] or self.M_prime_k(croot) > index):
+                if(baseWord < imwords[index] or self.M_prime_k(roots[root_index]) > index):
                     continue
                 max_root = roots[root_index]
                 for j in range(root_index):
@@ -835,18 +844,52 @@ class rootSystem:
                     left_u_i = self.__u_i_dict.get(left.tobytes())
                     if(left_u_i is None):
                         continue
-                    left_u_i = self.__u_i_dict[left.tobytes()].get(index)
+                    left_u_i = left_u_i.get(index)
                     if(left_u_i is None):
                         continue
                     right_u_i = self.__u_i_dict.get(right.tobytes())
                     if(right_u_i is None):
                         continue
-                    right_u_i = self.__u_i_dict[right.tobytes()].get(index)
+                    right_u_i = right_u_i.get(index)
                     if(right_u_i is None):
                         continue
-                    if(sum(max_root) < sum(left_u_i)+ sum(right_u_i)):
+                    if(sum(max_root) < sum(left_u_i) + sum(right_u_i)):
                         max_root = left_u_i + right_u_i
-                self.__u_i_dict[croot.tobytes()][index] = max_root            
+                self.__u_i_dict[croot.tobytes()][index] = max_root
+    def __gen_y_i(self):
+        irr_chains = self.irr_chains()
+        for i in range(self.n):
+            base = irr_chains[i]
+            while(not self.is_imaginary_height(sum(self.costfac(self.SL(base)[0])[1].degree))):
+                base = base + self.delta
+            self.__y_i[i] = base - self.delta
+        self.__y_i.flags.writeable = False
+    def __gen_l_i_dict(self):
+        roots = self.baseRoots[:-1]
+        convertedRoots = [self.old_to_new_basis(r) for r in roots]
+        pairs = list(zip(convertedRoots,roots))
+        pairs = list(filter(lambda x: sum(x[0]) > 0,pairs))
+        pairs.sort(key=lambda x: sum(x[0]))
+        convertedRoots = [x[0] for x in pairs]
+        roots = [x[1] for x in pairs]
+        y_i_words = [self.SL(self.y_i(i+1))[0] for i in range(self.n)]
+        for root_index in convertedRoots:
+            self.__l_i_dict[root_index.tobytes()] = dict()
+        for root_index in range(len(convertedRoots)):
+            croot = convertedRoots[root_index]
+            if sum(convertedRoots[root_index]) < 0:
+                continue
+            if sum(croot) == 1:
+                for index in range(self.n,self.m_k(roots[root_index])-1,-1):
+                    self.__l_i_dict[croot.tobytes()][index] = self.y_i(root_index)
+                continue
+            index = self.n
+            curroot = roots[root_index].copy()
+            m_k = self.m_k(curroot)
+            #TODO:
+            
+                     
+
 
     def __gen_m_k_M_k_dict(self):
         for root in self.baseRoots[:-1]:
@@ -880,24 +923,24 @@ class rootSystem:
             self.__M_prime_k_dict[croot.tobytes()] = min_M_prime
             self.__M_prime_k_dict[(-croot).tobytes()] = min_M_prime
     def __gen_s_dict(self):
-        dec_chains =  self.get_monotone_decreasing()
+        dec_chains =  self.decreasing_chains()
         convertedChains = [self.old_to_new_basis(r) for r in dec_chains]
         pairs = list(zip(convertedChains,dec_chains))
         pairs.sort(key=lambda x: -sum(x[0]))
         convertedChains = [x[0] for x in pairs]
-        base_M_1 = np.zeros(self.n,dtype=int)
+        base_M_1 = np.zeros(self.n,dtype=np.int64)
         if( not self.__M_prime_k_dict):
             self.__gen_M_prime_dict()
         for i in range(self.n):
-            arr = np.zeros(self.n,dtype=int)
-            arr[i] = 1
+            arr = np.zeros(self.n,dtype=np.int64)
+            arr[i] = -1
             base_M_1[i] = self.__M_prime_k_dict[arr.tobytes()]
         for i in range(len(convertedChains)):
             chain = convertedChains[i]
             M_prime = self.__M_prime_k_dict[chain.tobytes()]
             count = 0
             for j in range(self.n):
-                count += chain[j] * int(base_M_1[j] == M_prime)
+                count += -chain[j] * int(base_M_1[j] == M_prime)
             self.__s_dict[chain.tobytes()] = count
     
     def get_words_by_base(self):
@@ -913,10 +956,12 @@ class rootSystem:
         """Gets monotonicity of a chain of words
         
         < 0 decreasing
-        = 0 not monotone
+        = 0 imaginary
         > 0 increasing
         """
         self.generate_up_to_delta(1)
+        if(self.is_imaginary_height(sum(root))):
+            return 0
         if(cached):
             return self.__monotonicity_dict[self.mod_delta(root)[0].tobytes()]
         words = self.get_chain(root)
@@ -934,14 +979,14 @@ class rootSystem:
                     break
                 monotonicity = -1
         return monotonicity
-    def get_monotone_increasing(self):
+    def increasing_chains(self) -> list[npt.NDArray[np.int64]]:
         monotone_inc = []
         for i in self.baseRoots[:-1]:
             res = self.get_monotonicity(i)
             if(res == 1):
                 monotone_inc.append(i)
         return monotone_inc     
-    def get_monotone_decreasing(self):
+    def decreasing_chains(self) -> list[npt.NDArray[np.int64]]:
         monotone_dec = []
         for i in self.baseRoots[:-1]:
             res = self.get_monotonicity(i)
@@ -1005,40 +1050,51 @@ class rootSystem:
                     returnarr.append((i + delta*self.delta,root-i-delta*self.delta))
             delta+= 1 
         return returnarr
-    def get_decompositions(self,rootToDecompose):
+    def get_decompositions(self,rootToDecompose, realonly=False, chain_filter = lambda root,left_decomp: True, 
+                           left_mono=0, right_mono=0) -> Generator[tuple[npt.NDArray[np.int64],npt.NDArray[np.int64]],None,None]:
         """Gets all decompositions of a root"""
         if(rootToDecompose is not np.array):
             rootToDecompose = np.array(rootToDecompose)
+        real_filter = lambda x: True
+        left_mono_filter = lambda x: True
+        right_mono_filter = lambda x: True
+        if realonly:
+            real_filter = lambda left_root: (not self.is_imaginary_height(sum(left_root)) and not self.is_imaginary_height(sum(rootToDecompose) - sum(left_root)))
+        if left_mono != 0:
+            left_mono_filter = lambda left_root: (self.get_monotonicity(left_root) == left_mono)
+        if right_mono != 0:
+            right_mono_filter = lambda left_root: (self.get_monotonicity(rootToDecompose - left_root) == right_mono)
         deltaSum = self.deltaHeight
         deltaIndex = 0
+        possible_filter = np.repeat(True,len(self.baseRoots))
+        
         while(deltaIndex*deltaSum < sum(rootToDecompose)):
-            for i in self.baseRoots:
-                if(sum(i) + deltaSum*deltaIndex >= sum(rootToDecompose)):
+            for i in range(len(self.baseRoots)):
+                if(not possible_filter[i]):
                     continue
-                potential_root = rootToDecompose - (i + deltaIndex * self.delta)
+                left_root = self.baseRoots[i]
+                potential_root = rootToDecompose - (left_root + deltaIndex * self.delta)
+
+                if(deltaIndex == 0 and not self.contains_root(potential_root)):
+                    possible_filter[i] = False
+                    continue
+                if(not (chain_filter(rootToDecompose,left_root) and real_filter(left_root) and left_mono_filter(left_root) and right_mono_filter(left_root))):
+                    continue
+                if(sum(left_root) + deltaSum*deltaIndex >= sum(rootToDecompose)):
+                    continue
+                potential_root = rootToDecompose - (left_root + deltaIndex * self.delta)
                 if(np.any(potential_root < 0)):
                     continue
                 potential_root = potential_root - self.delta*((sum(potential_root)-1)//deltaSum)
                 for bw in self.baseRoots:
                     if(np.all(potential_root == bw)):
-                        yield (i+deltaIndex*self.delta,rootToDecompose-i-deltaIndex*self.delta)
+                        yield (left_root+deltaIndex*self.delta,rootToDecompose-left_root-deltaIndex*self.delta)
             deltaIndex+= 1
-    def mod_delta(self,root):
+    def mod_delta(self,root) -> tuple[npt.NDArray[np.int64],int]:
         deltamult = (sum(root) - 1)//(self.deltaHeight)
         modroot = root - deltamult*self.delta
         return (modroot,deltamult)
-    def get_potential_words(self,root):
-        """This returns all other words that could be factors of a given word"""
-        decomps = self.__get_decompositions(root)
-        arr =[]
-        for i in decomps:
-            for j in self.__get_words(i[0]):
-                for k in self.__get_words(i[1]):
-                    if(j < k):
-                        arr.append(j+k)
-                    else:
-                        arr.append(k+j)
-        return arr
+    
     @staticmethod
     def A_delta(n:int) -> np.ndarray:
         return np.ones(n+1,dtype=int)
@@ -1067,7 +1123,7 @@ class rootSystem:
         if(n == 6):
             return np.array([1,1,2,3,2,1,2],dtype=int)
         if(n == 7):
-            return np.array([1,1,2,3,4,3,2,2],dtype=int)
+            return np.array([1,2,3,4,3,2,1,2],dtype=int)
         if(n == 8):
             return np.array([1,2,3,4,5,6,4,2,3],dtype=int)
         raise ValueError("n must be 6,7,8")
@@ -1254,8 +1310,15 @@ class rootSystem:
                 for i in range(0,n-2):
                     mat[i][i+1] = -1
                     mat[i+1][i] = -1 
-                mat[-1][-4] = -1
-                mat[-4][-1] = -1
+                if(n == 6):
+                    mat[5][2] = -1
+                    mat[2][5] = -1
+                if(n == 7):
+                    mat[6][2] = -1
+                    mat[2][6] = -1
+                else: 
+                    mat[4][7] = -1
+                    mat[7][4] = -1
                 return mat
         elif(type == 'F'):
             if(n == 4):
@@ -1394,37 +1457,52 @@ class rootSystem:
         if(not self.__M_prime_k_dict):
             self.__gen_M_prime_dict()
         return self.__M_prime_k_dict[self.old_to_new_basis(root).tobytes()]
-    def u_i(self,root,i=0):
+    def y_i(self,index):
+        if(self.__y_i.flags.writeable):
+            self.__gen_y_i()
+        return self.__y_i[index-1]
+    def u_i(self,root,i=0) -> npt.NDArray[np.int64]:
         if(not self.__u_i_dict):
             self.__gen_u_i_dict()
-        i_is_0 = False
         if i == 0:
-            i_is_0 = True
             i = self.M_prime_k(root)
         new_basis = self.old_to_new_basis(root)
         if(self.__u_i_dict.get(new_basis.tobytes()) is None):
             raise BaseException("Invalid root entered")
-        result = self.__u_i_dict[new_basis.tobytes()].get(i)
-        if(i_is_0 and result is None):
-            raise Exception
+        result = self.__u_i_dict[new_basis.tobytes()][i]
         return result
+    def l_i(self,root,i=0) -> npt.NDArray[np.int64]:
+        if(not self.__l_i_dict):
+            self.__gen_l_i_dict()
+        if i == 0:
+            i = self.m_k(root)
+        new_basis = self.old_to_new_basis(root)
+        if(self.__l_i_dict.get(new_basis.tobytes()) is None):
+            raise BaseException("Invalid root entered")
+        result = self.__l_i_dict[new_basis.tobytes()][i]
+        return result           
+
     def max_u_i(self):
         self.generate_up_to_delta(1)
         m = 0
-        for i in self.get_monotone_decreasing():
+        for i in self.decreasing_chains():
             u = self.u_i(i)
             if(u is not None):
                 if sum(u) > m:
                     m = sum(u)
-        return 1+ (m//self.deltaHeight)
+        return 1 + (m//self.deltaHeight)
+    
     def s(self,root):
         if not self.__s_dict:
             self.__gen_s_dict()
         chain = self.old_to_new_basis(root)
-        return self.__s_dict.get(chain.tobytes())
+        return self.__s_dict[chain.tobytes()]
+    def c(self,root):
+        chain = self.old_to_new_basis(root)
+        return abs(chain[self.m_k(root)-1])
 
-    def get_sdcs(self):
-        dec_chains = self.get_monotone_decreasing()
+    def get_sdcs(self) -> list[npt.NDArray[np.int64]]:
+        dec_chains = self.decreasing_chains()
         l = []
         for i in dec_chains:
             flag = True
@@ -1489,9 +1567,9 @@ class rootSystem:
         return maxflip
     def chain_graph(self,increasing=True):
         if(increasing):
-            reduced_set = [self.mod_delta(i)[0] for i in self.get_monotone_increasing()]
+            reduced_set = [self.mod_delta(i)[0] for i in self.increasing_chains()]
         else:
-            reduced_set = [self.mod_delta(i)[0] for i in self.get_monotone_decreasing()]
+            reduced_set = [self.mod_delta(i)[0] for i in self.decreasing_chains()]
         G = networkx.DiGraph()
         G.add_nodes_from([tuple(i) for i in reduced_set])
         for i in reduced_set:
@@ -1531,7 +1609,7 @@ class rootSystem:
         converted_irr_chains = np.apply_along_axis(func,1,self.__irr_chains).T
         self.__matrix_new_to_old_basis = converted_irr_chains
         self.__matrix_new_to_old_basis.flags.writeable = False
-        self.__matrix_old_to_new_basis = np.rint(np.linalg.inv(converted_irr_chains))
+        self.__matrix_old_to_new_basis = np.array(np.rint(np.linalg.inv(converted_irr_chains)),dtype=np.int64)
         self.__matrix_old_to_new_basis.flags.writeable = False
 
     def irr_chains(self,increasing=True) -> np.ndarray:
@@ -1584,7 +1662,7 @@ class rootSystem:
             periodity = self.periodicity(i)
             if(conj_periodicities[tuple(i)] != periodity):
                 yield f"Conj: {conj_periodicities[tuple(i)]}, Actual: {periodity}"
-    def old_to_new_basis(self,chain) -> np.ndarray:
+    def old_to_new_basis(self,chain) -> npt.NDArray[np.int64]:
         if(len(self.__irr_chains) == 0):
             self.__gen_irr_chains()
         chain = self.mod_delta(chain)[0]

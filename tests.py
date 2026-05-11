@@ -214,5 +214,13 @@ class TestStringMethods(unittest.TestCase):
     def test_conversion_to_new_basis(self):
         rootSys = rootSystem([2,0,7,1,3,4,5,6],'E')
         self.assertTrue(np.all(rootSys.old_to_new_basis(rootSys.irr_chains()[0]) == np.array([1,0,0,0,0,0,0],dtype=int)))
+    def test_decompositions(self):
+        rootSys = rootSystem([0,1,2,3,4,5],'A')
+        for i in rootSys.get_decompositions([1,2,2,2,2,2],realonly=True,left_mono=-1,right_mono=-1):
+            self.assertTrue(rootSys.get_monotonicity(i[0]) == -1)
+            self.assertTrue(rootSys.get_monotonicity(i[1]) == -1)
+    def test_s(self):
+        rootSys = rootSystem([0,2,1,3],'A')
+        self.assertTrue(rootSys.s([0,1,1,1]) == 3)
 if __name__ == '__main__':
     unittest.main()
