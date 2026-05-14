@@ -221,7 +221,7 @@ def check_irr_chains_conj(rootSys:rootSystem,k=3):
     irrchains = rootSys.irr_chains()
     for chain in irrchains:
         w = rootSys.SL(k*rootSys.delta + chain)[0]
-        if(len(rootSys.parse_to_delta_format(w)) != 2):
+        if(len(rootSys.to_chunk_format(w)) != 2):
             return (chain,str(rootSys.ordering))
     mod = 0
     for w in rootSys.get_chain(rootSys.delta,k)[rootSys.n:]:
@@ -245,7 +245,7 @@ def dec_chunk_conj(rootSys):
 
 def count_chunks(rootSys:rootSystem,root):
     word = rootSys.SL(root)[0]
-    l = rootSys.parse_to_delta_format(word)
+    l = rootSys.to_chunk_format(word)
     s = 0
     for i in l:
         if type(i) is str:
@@ -267,7 +267,7 @@ def imaginary_left_stand_conj(rootSys:rootSystem):
 def connectivity_conj(rootSys:rootSystem):
     rootSys.generate_up_to_delta(1)
     count = 0
-    for i in rootSys.decreasing_chains()():
+    for i in rootSys.decreasing_chains():
         if rootSys.m_k(i) == rootSys.M_prime_k(i):
             count += 1
     if count > 1:
@@ -280,7 +280,7 @@ def non_unique_splitting_conj(rootSys:rootSystem):
             return rootSys
     return None
 def ls_conj(rootSys:rootSystem):
-    inc_roots = rootSys.increasing_chains()()
+    inc_roots = rootSys.increasing_chains()
     inc_roots.sort(key = lambda x: rootSys.SL(x)[0],reverse=True)
     imwords = rootSys.SL(rootSys.delta)
     im_left_stand = [rootSys.standfac(i)[0].degree for i in rootSys.SL(rootSys.delta)]
@@ -295,7 +295,7 @@ def ls_conj(rootSys:rootSystem):
             j+=1
     return None
 def rs_gt_conj(rootSys:rootSystem):
-    inc_roots = rootSys.increasing_chains()()
+    inc_roots = rootSys.increasing_chains()
     inc_roots.sort(key = lambda x: rootSys.SL(x)[0],reverse=True)
     im_left_stand,im_right_stand = zip(*[rootSys.standfac(i) for i in rootSys.SL(rootSys.delta)])
     j = 1
@@ -311,7 +311,7 @@ def rs_gt_conj(rootSys:rootSystem):
             j+=1
     return None
 def rs_rs_conj(rootSys:rootSystem):
-    inc_roots = rootSys.increasing_chains()()
+    inc_roots = rootSys.increasing_chains()
     inc_roots.sort(key = lambda x: rootSys.SL(x)[0],reverse=True)
     im_left_stand = [rootSys.standfac(i)[0].degree for i in rootSys.SL(rootSys.delta)]
     j = 1
@@ -328,7 +328,7 @@ def rs_rs_conj(rootSys:rootSystem):
 def check_weakly_dec_conj(rootSys:rootSystem):
     if rootSys.delta[rootSys.ordering[0].rootIndex] == 1:
         return None
-    inc_roots = rootSys.increasing_chains()()
+    inc_roots = rootSys.increasing_chains()
     inc_roots.sort(key = lambda x: rootSys.SL(x)[0],reverse=True)
     im_left_stand = [rootSys.standfac(i)[0].degree for i in rootSys.SL(rootSys.delta)]
     j = 1
@@ -357,9 +357,19 @@ def dec_split_conj(rootSys:rootSystem):
             s_b = rootSys.s(l.degree)
             if(lp != rootSys.SL(l.degree + s_b*rootSys.delta)[0]):
                 return (str(rootSys.ordering),i,j)
+def c_count_conj(rootSys:rootSystem):
+    im_left_stand = [rootSys.standfac(i)[0].degree for i in rootSys.SL(rootSys.delta)]
+    for r in range(len(im_left_stand)):
+        new = rootSys.old_to_new_basis(im_left_stand[r])
+        for k in range(len(new)):
+            if new[k] > 1:
+                return (str(rootSys.ordering),r)
 def max_c(rootSys:rootSystem):
     m = 1
-    for i in rootSys.increasing_chains():
-        if rootSys.c(i) > m:
-            m = rootSys.c(i)
-    return (str(rootSys.ordering),m)
+    arr = np.zeros(rootSys.n + 1, int)
+    arr[0] = 1
+    return (str(rootSys.ordering),rootSys.c(arr))
+def split_im_words(rootSys:rootSystem):
+    for root in rootSys.decreasing_chains():
+        if(len(rootSys.costfac(rootSys.SL(rootSys.u_i(root) + rootSys.delta)[0])[0]) < sum(rootSys.delta)):
+            return( str(rootSys.ordering),root)

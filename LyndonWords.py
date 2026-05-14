@@ -1193,7 +1193,7 @@ class rootSystem:
         """prints words given a format"""
         for word in words:
             print(formatfunc(word))
-    def parse_to_delta_format(self,parseWord:word) -> list:
+    def to_chunk_format(self,parseWord:word) -> list:
         """returns word in terms of SL_i(\delta)
         
         The first number of the tuple represents i and the second,
@@ -1313,7 +1313,7 @@ class rootSystem:
                 if(n == 6):
                     mat[5][2] = -1
                     mat[2][5] = -1
-                if(n == 7):
+                elif(n == 7):
                     mat[6][2] = -1
                     mat[2][6] = -1
                 else: 
@@ -1382,8 +1382,8 @@ class rootSystem:
         self.generate_up_to_delta(kdelta)
         while True:
             chain = self.get_chain(simpleRoot)
-            topchain = rootSystem.__count_chain(self.parse_to_delta_format(chain[-1]))
-            secondchain = rootSystem.__count_chain(self.parse_to_delta_format(chain[-2]))
+            topchain = rootSystem.__count_chain(self.to_chunk_format(chain[-1]))
+            secondchain = rootSystem.__count_chain(self.to_chunk_format(chain[-2]))
             if(topchain == 0 or secondchain == 0):
                 self.generate_up_to_delta((chain[-1].height // self.deltaHeight) + 2)
                 continue
