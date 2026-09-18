@@ -364,6 +364,170 @@ def c_count_conj(rootSys:rootSystem):
         for k in range(len(new)):
             if new[k] > 1:
                 return (str(rootSys.ordering),r)
+            
+def imaginary_r_suffix_prefix_conj(rootSys:rootSystem):
+    imwords = rootSys.SL(rootSys.delta)
+    im0 = rootSys.costfac(imwords[0])[1][:-1]
+    for i in range(1,rootSys.n):
+        if (word.letter_list_cmp(rootSys.costfac(imwords[i])[1],im0) != 1):
+            return (str(rootSys.ordering),i)     
+
+def im_split_conj(rootSys:rootSystem):
+    im_word_list = rootSys.im_word_list()
+    for i in range(1,len(im_word_list)):
+        if(len(im_word_list[i].cost_fac()[0]) == len(im_word_list[i].stand_fac()[0])):
+            return(str(rootSys.ordering),i)
+        
+def im_suffix_conj(rootSys:rootSystem):
+    im_word_list = rootSys.SL(rootSys.delta)
+    first_word = im_word_list[0]
+    for i in range(1,len(im_word_list)):
+        lyndon_prefix = first_word.longest_common_lyndon_prefix(im_word_list[i])
+        l = len(lyndon_prefix)
+        index = 0
+        while(first_word[index] == first_word[index + l]):
+            index += 1
+        split = word(first_word[l:l+index+1],deg_len=len(first_word.degree))
+        if(split != im_word_list[i].stand_fac()[1]):
+            return (str(rootSys.ordering), i)
+        
+def unique_sdc_splitting_conj(rootSys:rootSystem):
+    for i in rootSys.decreasing_chains():
+        canonical = rootSys.sdc_decomp(i)
+        for j in rootSys.get_decompositions(i):
+            if rootSys.get_monotonicity(j[0]) == rootSys.get_monotonicity(j[1]) == -1:
+                if(not np.all(rootSys.sdc_decomp(j[0]) + rootSys.sdc_decomp(j[1]) == canonical)):
+                    return (str(rootSys.ordering), i,canonical,rootSys.sdc_decomp(j[0]) + rootSys.sdc_decomp(j[1]))
+
+def unique_sdc_splitting_im_suffix(rootSys:rootSystem):
+    cur = word.stand_fac(rootSys.SL(rootSys.delta)[0])[0]
+    while len(cur) > 1:
+        deg = rootSys.delta - cur.degree
+        canonical = rootSys.sdc_decomp(deg)
+        for j in rootSys.get_decompositions(deg):
+            if rootSys.get_monotonicity(j[0]) == rootSys.get_monotonicity(j[1]) == -1:
+                if(not np.all(rootSys.sdc_decomp(j[0]) + rootSys.sdc_decomp(j[1]) == canonical)):
+                    return (str(rootSys.ordering), deg,canonical,rootSys.sdc_decomp(j[0]) + rootSys.sdc_decomp(j[1]))
+        cur = word.stand_fac(cur)[0]
+
+def last_letter_same(rootSys:rootSystem):
+    (cur,rs) = word.stand_fac(rootSys.SL(rootSys.delta)[0])
+    last = rootSys.SL(rootSys.delta)[0][-1]
+    while len(cur) > 1:
+        decomp = word.stand_fac(cur)
+        if(decomp[1][-1] == last and decomp[1] != rs):
+            return (str(rootSys.ordering),decomp[1].no_commas(),rs.no_commas())
+        cur = decomp[0]
+
+def last_letter_conj(rootSys:rootSystem):
+    im_word_list = rootSys.SL(rootSys.delta)
+    word = im_word_list[0]
+    letter_count = np.zeros(rootSys.n + 1, dtype=int)
+    i=1
+    letter_count[im_word_list[0][-1].rootIndex] = 1
+    while(len(word) > 1 and i < rootSys.n):
+        split = word.stand_fac()
+        if letter_count[split[1][-1].rootIndex] == 0:
+            if(split[1][-1] != im_word_list[i][-1] or im_word_list[0].longest_common_lyndon_prefix(im_word_list[i]) != split[0]):
+                return (str(rootSys.ordering),split[0].no_commas(),i)
+            i += 1
+            letter_count[split[1][-1].rootIndex] = 1
+        word = split[0]
+
+
+def sdc_not_split_conj(rootSys:rootSystem):
+    im_words = rootSys.SL(rootSys.delta)
+    sdcs = rootSys.get_sdcs()
+    for i in range(1,rootSys.n):
+        lclp = im_words[0].longest_common_lyndon_prefix(im_words[i])
+        l = []
+        cur = im_words[0]
+        while lclp != cur:
+            (cur,r) = cur.stand_fac()
+            l.append(r)
+        cur = im_words[i]
+        while lclp != cur:
+            (cur,r) = cur.stand_fac()
+            while(r not in l and len(cur) > len(lclp)):
+                (cur,rp) = cur.stand_fac()
+                r = rp + r
+            if(r not in l):
+                return (str(rootSys.ordering),i)
+            else:
+                l.remove(r)
+
+def im_gamma_check(rootSys:rootSystem):
+    im_words = rootSys.SL(rootSys.delta)
+    for i in range(1,rootSys.n):
+        lclp = im_words[0].longest_common_lyndon_prefix(im_words[i])
+        cur = im_words[0]
+        r = im_words[0]
+        while lclp != cur:
+            (cur,r) = cur.stand_fac()
+        suffix = im_words[i][len(lclp):]
+        cur_deg = np.zeros(rootSys.n+1,dtype=int)
+        for j in range(len(suffix)):
+            cur_deg[suffix[j].rootIndex] += 1
+            if(rootSys.contains_root(cur_deg) and rootSys.get_monotonicity(cur_deg) == -1):
+                break
+        alphap = cur_deg
+        betap = rootSys.delta - alphap - lclp.degree
+        alpha = r.degree
+        beta = rootSys.delta - alpha - lclp.degree
+        print(i)
+        if(rootSys.dot(alpha,alphap) > 0):
+            print("\\alpha, \\alpha'")
+        if(rootSys.dot(alpha,betap) > 0):
+            print("\\alpha, \\beta'")
+        if(rootSys.dot(beta,alphap) > 0):
+            print("\\beta, \\alpha'")
+        if(rootSys.dot(beta,betap) > 0):
+            print("\\beta, \\beta'")
+            
+        
+def im_gamma_check_conj(rootSys:rootSystem):
+    im_words = rootSys.SL(rootSys.delta)
+    for i in range(1,rootSys.n):
+        lclp = im_words[0].longest_common_lyndon_prefix(im_words[i])
+        cur = im_words[0]
+        r = im_words[0]
+        while lclp != cur:
+            (cur,r) = cur.stand_fac()
+        suffix = im_words[i][len(lclp):]
+        cur_deg = np.zeros(rootSys.n+1,dtype=int)
+        for j in range(len(suffix)):
+            cur_deg[suffix[j].rootIndex] += 1
+            if(rootSys.contains_root(cur_deg) and rootSys.get_monotonicity(cur_deg) == -1):
+                break
+        alphap = cur_deg
+        betap = rootSys.delta - alphap - lclp.degree
+        alpha = r.degree
+        beta = rootSys.delta - alpha - lclp.degree
+        if(rootSys.dot(alpha,betap) <= 0 and rootSys.dot(beta,alphap) <= 0):
+            return(str(rootSys.ordering),i)
+    
+def SL_rs_delta_smallest_once_conj(rootSys:rootSystem):
+    for w in rootSys.SL(rootSys.delta):
+        r = word.stand_fac(w)[1]
+        for l in r[1:]:
+            if l.order_index == 0:
+                return str(rootSys.ordering)
+            
+def im_construction_conj(rootSys:rootSystem):
+    im_words = rootSys.SL(rootSys.delta)
+    for i in range(1,len(im_words)):
+        cpref = im_words[0].longest_common_lyndon_prefix(im_words[i])
+        Sw = sorted(im_words[0].S_w(len(cpref)))
+        S = sorted(rootSys.parse_decreasing_chunks(im_words[i],len(cpref)))
+        if Sw != S:
+            return (str(rootSys.ordering),i)
+        
+def ins_im_word_conj(rootSys:rootSystem):
+    im_words = rootSys.SL(2*rootSys.delta)
+    for i in range(len(im_words)):
+        if(len(rootSys.to_chunk_format(im_words[i])) != 3):
+            return (str(rootSys.ordering),i,rootSys.to_chunk_format(im_words[i]))
+    
 def max_c(rootSys:rootSystem):
     m = 1
     arr = np.zeros(rootSys.n + 1, int)
@@ -373,3 +537,50 @@ def split_im_words(rootSys:rootSystem):
     for root in rootSys.decreasing_chains():
         if(len(rootSys.costfac(rootSys.SL(rootSys.u_i(root) + rootSys.delta)[0])[0]) < sum(rootSys.delta)):
             return( str(rootSys.ordering),root)
+def irr_chains_big_conj(rootSys:rootSystem):
+    irr_chains = rootSys.irr_chains()
+    im1 = rootSys.SL(rootSys.delta)[0]
+    for r in irr_chains:
+        if(im1 > rootSys.SL(rootSys.delta - r)[0]):
+            return (str(rootSys.ordering),r)
+def irr_chains_different_last_conj(rootSys:rootSystem):
+    irr_chains = rootSys.irr_chains()
+    arr = np.zeros(rootSys.n+1,dtype=int)
+    for i in irr_chains:
+        ell = rootSys.SL(rootSys.delta - i)[0]
+        arr[ell[-1].rootIndex] += 1
+    for i in arr:
+        if i > 1:
+            return str(rootSys.ordering)
+        
+def interval_conjecture(rootSys:rootSystem):
+    inc_roots = rootSys.increasing_chains()
+    im_words = rootSys.SL(rootSys.delta)
+    for r in inc_roots:
+        m_k = rootSys.m_k(r)
+        if m_k != rootSys.n and rootSys.SL(r)[0] < im_words[m_k]:
+            return (str(rootSys.ordering),r)
+
+def m_1_last_letter_conj(rootSys:rootSystem):
+    inc_roots = rootSys.decreasing_chains()
+    letter_arr = np.zeros((rootSys.n,rootSys.n+1),dtype=int)
+    for r in inc_roots:
+        m = rootSys.m_k(r)
+        ell = rootSys.SL(r)[0]
+        if(letter_arr[m-1][ell[-1].rootIndex] == 0):
+            letter_arr[m-1][ell[-1].rootIndex] = 1
+    arr_count = np.zeros(rootSys.n+1,dtype=int)
+    for i in range(rootSys.n):
+        flag = False
+        for j in range(rootSys.n+1):
+            if(letter_arr[i][j] == 1 and arr_count[j] == 0):
+                if(not flag):
+                    arr_count[j] = 1
+                    flag = True
+                else:
+                    return (str(rootSys.ordering),i+1)
+                
+def sdr_decomp(rootSys:rootSystem):
+    for i in rootSys.get_sdcs():
+        if rootSys.get_decomps(i)
+    

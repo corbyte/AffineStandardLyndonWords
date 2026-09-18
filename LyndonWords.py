@@ -34,15 +34,20 @@ class letter:
         return self.order_index >= other.order_index
 class word:
     """Class for words, as a string of letters"""
-    def __init__(self, wordArray,degree):
+    def __init__(self, wordArray, degree = None, deg_len = 0):
         """Initialization of word object
         
         wordArray -- iterable of letters
-        degree -- number of occurances of each letter in the wordArray, given as an iterable
+        degree -- number of occurrences of each letter in the wordArray, given as an iterable
         """
-        self.string = np.array(wordArray,dtype=letter)
+        self.string: npt.NDArray[np.object_] = np.array(wordArray,dtype=letter)
         self.hs = None
-        self.degree = np.array(degree)
+        if(degree is not None):
+            self.degree = np.array(degree, dtype=int)
+        else:
+            self.degree = np.zeros(deg_len,dtype=int)
+            for i in self.string:
+                self.degree[i.rootIndex] += 1
         self.height = sum(self.degree)
         self.degree.flags.writeable = False
         self.cofactorizationSplit:int = -1
@@ -89,15 +94,15 @@ class word:
         
         If result is:
         
-            2, then first > second and second is not a substring of first
+            2, then first > second and second is not a prefix of first
             
-            1, then first > second and second is a substring of first
+            1, then first > second and second is a prefix of first
             
             0, then first is equal to second
             
-            -1, then first < second and first is a substring of second
+            -1, then first < second and first is a prefix of second
             
-            -2, then first < second and first is not a substring of second
+            -2, then first < second and first is not a prefix of second
         """
         lFirst = len(first)
         lSecond = len(second)
@@ -127,6 +132,66 @@ class word:
     def no_commas(self):
         """returns the word without commas as a string"""
         return ''.join(str(i) for i in self.string)
+    
+    def longest_common_prefix(self,w):
+        m = min(len(w),len(self))
+        for i in range(m):
+            if(w[i] != self.string[i] or i == m-1):
+                return word(self[:i],deg_len=len(self.degree))
+        return self
+    
+    def longest_common_lyndon_prefix(self,w):
+        longest_prefix = self.longest_common_prefix(w)
+        return longest_prefix.canon_fac()[0]
+    
+    def is_suffix_of(self,w):
+        for i in range(-1,-len(self.string)-1,-1):
+            if(self.string[i] != w[i]):
+                return False
+        return True
+    
+    def canon_fac(self) -> list["word"]:
+        n = len(self.string)
+        factors = []
+        i = 0
+        while i < n:
+            j = i + 1
+            k = i
+
+            while j < n and self.string[k] <= self.string[j]:
+                if self.string[k] < self.string[j]:
+                    k = i
+                else:
+                    k += 1
+                j += 1
+
+            l = j - k
+
+            while i <= k:
+                factors.append(word(self.string[i:i + l],deg_len = len(self.degree)))
+                i += l
+        return factors
+        
+    def stand_fac(self):
+        # returns the standard factorization of the word
+        fac = word(self.string[:-1],deg_len = len(self.degree)).canon_fac()
+        return (fac[0],word(self.string[len(fac[0]):],deg_len=len(self.degree)))
+
+    def cost_fac(self):
+        # returns the costandard factorization of the word
+        fac = word(self.string[1:],deg_len = len(self.degree)).canon_fac()
+        return (word(self.string[:-len(fac[-1])],deg_len = len(self.degree)),fac[-1])
+    
+    def S_w(self,ell_len):
+        (left,right) = self.stand_fac()
+        arr = []
+        while (len(left) >= ell_len):
+            arr.append(right)
+            if(len(left) > 1):
+                (left,right) = left.stand_fac()
+        return arr
+    
+        
 class parseblock:
     def __init__(self,wordArray,blocktype:str,index = 0,repeat=1,perm_index=0):
         if blocktype not in ['word','im','pim']:
@@ -238,8 +303,8 @@ class rootSystem:
             raise BaseException()
         return np.dot(im.hs ,(self.sym_matrix @ root[1:])) != 0
     def dot(self,v1,v2):
-        v1p = (v1 - (self.delta * v1.degree[0]))[1:]
-        v2p = (v2 - (self.delta * v2.degree[0]))[1:]
+        v1p = (v1 - (self.delta * v1[0]))[1:]
+        v2p = (v2 - (self.delta * v2[0]))[1:]
         return np.dot(v2p,self.sym_matrix @ v1p)
     
     def split_e_bracket(self,hs,realword) -> bool:
@@ -324,6 +389,7 @@ class rootSystem:
         self.__monotonicity_dict = dict()
         self.__u_i_dict:dict[bytes,dict[int,npt.NDArray[np.int64]]] = dict()
         self.__l_i_dict:dict[bytes,dict[int,npt.NDArray[np.int64]]] = dict()
+        self.__sdc_decomp_dict:dict[bytes, npt.NDArray[np.int64]] = dict()
         self.__y_i:npt.NDArray[np.int64] = np.zeros((self.n,self.n+1),dtype=np.int64)
         self.__baseRoot_set = set()
         self.__baseRoot_set.update([i.tobytes() for i in self.baseRoots])
@@ -1050,7 +1116,7 @@ class rootSystem:
                     returnarr.append((i + delta*self.delta,root-i-delta*self.delta))
             delta+= 1 
         return returnarr
-    def get_decompositions(self,rootToDecompose, realonly=False, chain_filter = lambda root,left_decomp: True, 
+    def get_decompositions(self,rootToDecompose, realonly=False, 
                            left_mono=0, right_mono=0) -> Generator[tuple[npt.NDArray[np.int64],npt.NDArray[np.int64]],None,None]:
         """Gets all decompositions of a root"""
         if(rootToDecompose is not np.array):
@@ -1662,6 +1728,14 @@ class rootSystem:
             periodity = self.periodicity(i)
             if(conj_periodicities[tuple(i)] != periodity):
                 yield f"Conj: {conj_periodicities[tuple(i)]}, Actual: {periodity}"
+    def im_word_list(self):
+        ul = list(set([self.SL(i)[0] + self.SL(self.delta - i)[0] for i in self.increasing_chains()])) 
+        ul.sort(reverse=True)
+        return list(filter(
+            lambda x: 
+                x.cost_fac()[0] == self.SL(x.cost_fac()[0].degree)[0] and
+                x.cost_fac()[1] == self.SL(x.cost_fac()[1].degree)[0]
+            , ul))
     def old_to_new_basis(self,chain) -> npt.NDArray[np.int64]:
         if(len(self.__irr_chains) == 0):
             self.__gen_irr_chains()
@@ -1676,3 +1750,34 @@ class rootSystem:
             return self.delta - np.insert(res,0,0)
         else:
             return np.insert(res,0,0)
+    def parse_decreasing_chunks(self,l,preflen):
+        arr = []
+        lptr = preflen
+        rptr = preflen+1
+        deg = np.zeros(self.n+1,dtype=int)
+        for rptr in range(preflen + 1,len(l) +1):
+            deg[l[rptr-1].rootIndex] += 1
+            if(self.contains_root(deg) and word.letter_list_cmp(l[lptr:rptr],self.SL(deg)[0]) == 0
+                and self.get_monotonicity(deg) == -1):
+                arr.append(self.SL(deg)[0])
+                lptr = rptr
+                deg = np.zeros(self.n+1,dtype=int)
+        return arr
+        
+    def sdc_decomp(self,root) -> npt.NDArray[np.int64]:
+        root = np.array(root,dtype=int)
+        if(not root.tobytes() in self.__sdc_decomp_dict):
+            sdcs = self.get_sdcs()
+            arr = np.zeros(len(sdcs),dtype=np.int64)
+            for i in range(len(sdcs)):
+                if(np.all(sdcs[i] == root)):
+                    arr[i] = 1
+                    self.__sdc_decomp_dict[root.tobytes()] = arr
+                    return arr
+            for decomp in self.get_decompositions(root):
+                if self.get_monotonicity(decomp[0]) == self.get_monotonicity(decomp[1]) == -1:
+                    arr = self.sdc_decomp(decomp[0]) + self.sdc_decomp(decomp[1])
+                    self.__sdc_decomp_dict[root.tobytes()] = arr
+                    return arr 
+            return arr
+        return self.__sdc_decomp_dict[root.tobytes()]
