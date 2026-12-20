@@ -740,7 +740,7 @@ class rootSystem:
             return ret
         raise ValueError("Invalid combination")
     def get_chain(self,root,min_delta = 0) -> list[word]:
-        """Gets the string of word weight, weight+\delta \cdots for all generated words"""
+        """Gets the string of word weight, weight+\\delta \\cdots for all generated words"""
         if(min_delta > 0):     
             self.generate_up_to_delta(min_delta)
         if(self.is_imaginary_height(sum(root))):
@@ -782,7 +782,7 @@ class rootSystem:
                     break
                 if(imaginary and height > self.deltaHeight and ((iSum >= self.deltaHeight and height - iSum >= self.deltaHeight)
                    or (not self.is_imaginary_height(iSum) and self.__monotonicity_dict[self.mod_delta(i)[0].tobytes()] < 0))):
-                    #The left standard factor of SL_i(k\delta) has length greater than |(k-1)\delta| and the left factor should be increasing
+                    #The left standard factor of SL_i(k\\delta) has length greater than |(k-1)\\delta| and the left factor should be increasing
                     continue
                 j = combinations-i
                 if(len(self.__get_words(j)) == 0):
@@ -816,7 +816,7 @@ class rootSystem:
                 else:
                     (a,b) = (word2,word1)
                 if(not imaginary):
-                    #Sufficient to check that a is max L_\alpha
+                    #Sufficient to check that a is max L_\\alpha
                     if word.letter_list_cmp(a.string,maxLeft.string) < 0:
                         continue
                     maxLeft = a
@@ -943,16 +943,18 @@ class rootSystem:
             self.__l_i_dict[root_index.tobytes()] = dict()
         for root_index in range(len(convertedRoots)):
             croot = convertedRoots[root_index]
-            if sum(convertedRoots[root_index]) < 0:
-                continue
-            if sum(croot) == 1:
-                for index in range(self.n,self.m_k(roots[root_index])-1,-1):
-                    self.__l_i_dict[croot.tobytes()][index] = self.y_i(root_index)
+            if sum(croot) < 0:
                 continue
             index = self.n
             curroot = roots[root_index].copy()
             m_k = self.m_k(curroot)
-            #TODO:
+            y_i = y_i_words[index-1]
+            while(index >= m_k):
+                while(self.SL(curroot)[0] < y_i):
+                    curroot += self.delta
+                self.__l_i_dict[croot.tobytes()][index] = curroot
+                index -= 1
+        
             
                      
 
@@ -1116,7 +1118,7 @@ class rootSystem:
                     returnarr.append((i + delta*self.delta,root-i-delta*self.delta))
             delta+= 1 
         return returnarr
-    def get_decompositions(self,rootToDecompose, realonly=False, 
+    def get_decompositions(self,rootToDecompose, realonly=False, chain_filter = lambda root,left_decomp: True, 
                            left_mono=0, right_mono=0) -> Generator[tuple[npt.NDArray[np.int64],npt.NDArray[np.int64]],None,None]:
         """Gets all decompositions of a root"""
         if(rootToDecompose is not np.array):
@@ -1260,7 +1262,7 @@ class rootSystem:
         for word in words:
             print(formatfunc(word))
     def to_chunk_format(self,parseWord:word) -> list:
-        """returns word in terms of SL_i(\delta)
+        """returns word in terms of SL_i(\\delta)
         
         The first number of the tuple represents i and the second,
         the number of times it occurs in a row
@@ -1476,7 +1478,7 @@ class rootSystem:
                     self.__gen_word(root)
             k += 1
     def generate_up_to_delta(self,k:int):
-        """Generates all words in the rootsytsem upto a certain k\delta"""
+        """Generates all words in the rootsytsem upto a certain k\\delta"""
         if(self.deltaGenned >= k):
             return
         self.generate_up_to_height(self.deltaHeight*k)
@@ -1556,6 +1558,16 @@ class rootSystem:
             if(u is not None):
                 if sum(u) > m:
                     m = sum(u)
+        return 1 + (m//self.deltaHeight)
+    
+    def max_l_i(self):
+        self.generate_up_to_delta(1)
+        m = 0
+        for i in self.increasing_chains():
+            l = self.l_i(i)
+            if(l is not None):
+                if sum(l) > m:
+                    m = sum(l)
         return 1 + (m//self.deltaHeight)
     
     def s(self,root):
@@ -1683,7 +1695,7 @@ class rootSystem:
         """
             Returns the increasing or decreasing irreduciable chains for a given rootSystem object.
             
-            The order in which they are returned are in decreasing order of m_1(\cdot)
+            The order in which they are returned are in decreasing order of m_1(\\cdot)
         """
         if(len(self.__irr_chains) == 0):
             self.__gen_irr_chains()
